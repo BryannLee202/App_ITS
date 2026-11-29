@@ -136,6 +136,26 @@ export default function OnboardingAuthFlow({ onComplete, theme = THEME_PRESETS.S
       return;
     }
 
+    // Khi chạy trên localhost / máy cục bộ: Tránh lỗi origin_mismatch của Google Cloud
+    const isLocalhost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname === '');
+
+    if (isLocalhost) {
+      setGoogleLoading(true);
+      await handleGoogleSignIn({
+        id: 'usr_demo_01',
+        fullName: 'Lê Minh Tài (Google UTH)',
+        email: 'leminhtai2222005@gmail.com',
+        phone: '+84386726647',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+        birthYear: 1998
+      });
+      return;
+    }
+
     let clientId = oauthConfig.googleClientId;
     if (!clientId) {
       try {
