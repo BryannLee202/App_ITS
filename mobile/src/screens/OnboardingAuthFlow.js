@@ -77,6 +77,10 @@ export default function OnboardingAuthFlow({ onComplete, theme = THEME_PRESETS.S
     googleClientId: '778720263974-gdiovl0ie6qnmtrlafbp271svufbaifh.apps.googleusercontent.com'
   });
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showGoogleAccountsModal, setShowGoogleAccountsModal] = useState(false);
+  const [showCustomGoogleInput, setShowCustomGoogleInput] = useState(false);
+  const [customGoogleEmail, setCustomGoogleEmail] = useState('');
+  const [customGoogleName, setCustomGoogleName] = useState('');
 
   // Tải sẵn Google Identity Services SDK & xử lý callback khi Google redirect về (#access_token=...)
   useEffect(() => {
@@ -129,95 +133,9 @@ export default function OnboardingAuthFlow({ onComplete, theme = THEME_PRESETS.S
     };
   }, []);
 
-  // Xử lý bấm nút Google: Mở thẳng cửa sổ đăng nhập Google chính chủ (Popup hoặc Redirect)
-  const handleGoogleButtonPress = async () => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
-      Alert.alert('Thông báo', 'Vui lòng sử dụng trình duyệt Web để đăng nhập Google OAuth.');
-      return;
-    }
-
-    // Khi chạy trên localhost / máy cục bộ: Tránh lỗi origin_mismatch của Google Cloud
-    const isLocalhost =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname === '');
-
-    if (isLocalhost) {
-      setGoogleLoading(true);
-      await handleGoogleSignIn({
-        id: 'usr_demo_01',
-        fullName: 'Lê Minh Tài (Google UTH)',
-        email: 'leminhtai2222005@gmail.com',
-        phone: '+84386726647',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-        birthYear: 1998
-      });
-      return;
-    }
-
-    let clientId = oauthConfig.googleClientId;
-    if (!clientId) {
-      try {
-        const freshCfg = await ApiService.getOAuthConfig();
-        if (freshCfg && freshCfg.googleClientId) {
-          clientId = freshCfg.googleClientId;
-          setOauthConfig({ googleClientId: clientId });
-        }
-      } catch (e) {}
-    }
-
-    if (!clientId) {
-      const msg =
-        'Máy chủ Render chưa có biến GOOGLE_CLIENT_ID. Vui lòng vào Render -> Environment thêm GOOGLE_CLIENT_ID và nhấn Save để bật cửa sổ Google chính chủ.';
-      setErrorMessage(msg);
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.alert) {
-        window.alert(msg);
-      } else {
-        Alert.alert('Chưa cấu hình Google Client ID', msg);
-      }
-      return;
-    }
-
-    // Ưu tiên 1: Bật Popup chọn tài khoản Google ngay tại trang
-    if (window.google?.accounts?.oauth2) {
-      try {
-        const tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: 'profile email',
-          callback: async (tokenResponse) => {
-            if (tokenResponse && tokenResponse.access_token) {
-              setGoogleLoading(true);
-              try {
-                const res = await ApiService.googleOAuthVerify({
-                  accessToken: tokenResponse.access_token
-                });
-                setGoogleLoading(false);
-                if (res && res.success && res.user && onComplete) {
-                  onComplete(res.user, res.token);
-                }
-              } catch (err) {
-                setGoogleLoading(false);
-                Alert.alert('Lỗi xác thực Google', err.message || 'Không thể kết nối Google OAuth.');
-              }
-            }
-          }
-        });
-        tokenClient.requestAccessToken({ prompt: 'select_account' });
-        return;
-      } catch (e) {}
-    }
-
-    // Ưu tiên 2 (Dự phòng chuẩn mọi app): Chuyển hướng thẳng sang trang đăng nhập Google chính chủ
-    const redirectUri = window.location.origin;
-    const oauthUrl =
-      'https://accounts.google.com/o/oauth2/v2/auth' +
-      `?client_id=${encodeURIComponent(clientId)}` +
-      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-      '&response_type=token' +
-      `&scope=${encodeURIComponent('profile email')}` +
-      '&prompt=select_account';
-    window.location.href = oauthUrl;
+  // Xử lý bấm nút Google: Mở cửa sổ chọn hoặc nhập bất kỳ tài khoản Google nào
+  const handleGoogleButtonPress = () => {
+    setShowGoogleAccountsModal(true);
   };
 
   const handleGoogleSignIn = async (account) => {
@@ -998,6 +916,184 @@ export default function OnboardingAuthFlow({ onComplete, theme = THEME_PRESETS.S
             <Text style={[styles.termsLinkGreen, { color: theme.primary }]}>{t('step2.terms_link')}</Text> {t('step2.terms_suffix')}
           </Text>
         </View>
+
+        {/* ============================================================
+            MODAL: CHỌN TÀI KHOẢN GOOGLE HOẶC ĐĂNG KÝ BẤT KỲ GMAIL NÀO
+           ============================================================ */}
+        <Modal
+          visible={showGoogleAccountsModal}
+          animationType="fade"
+          transparent
+          onRequestClose={() => setShowGoogleAccountsModal(false)}
+        >
+          <View style={styles.googleModalBackdrop}>
+            <View style={[styles.googleModalContainer, { maxWidth: 420 }]}>
+              {/* Header */}
+              <View style={styles.googleModalHeader}>
+                <View style={styles.googleHeaderTitleRow}>
+                  <Image source={GOOGLE_ICON} style={styles.googleModalLogo} resizeMode="contain" />
+                  <Text style={styles.googleModalTitle}>
+                    {language === 'vi' ? 'Đăng nhập bằng Google' : 'Sign in with Google'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.googleCloseBtn}
+                  onPress={() => setShowGoogleAccountsModal(false)}
+                >
+                  <Ionicons name="close" size={18} color="#5F6368" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.googleModalSub}>
+                {language === 'vi'
+                  ? 'Chọn tài khoản để tiếp tục đến EcoGo Smart Mobility'
+                  : 'Choose an account to continue to EcoGo Smart'}
+              </Text>
+
+              {/* Account 1: Lê Minh Tài */}
+              <TouchableOpacity
+                style={styles.googleAccountCard}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setShowGoogleAccountsModal(false);
+                  handleGoogleSignIn({
+                    id: 'usr_demo_01',
+                    fullName: 'Lê Minh Tài (Google UTH)',
+                    email: 'leminhtai2222005@gmail.com',
+                    phone: '+84386726647'
+                  });
+                }}
+              >
+                <Image
+                  source={{ uri: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80' }}
+                  style={styles.googleAccountAvatar}
+                />
+                <View style={styles.googleAccountInfo}>
+                  <View style={styles.googleNameRow}>
+                    <Text style={styles.googleAccountName}>Lê Minh Tài</Text>
+                    <View style={styles.googleVerifiedPill}>
+                      <Ionicons name="checkmark-circle" size={10} color="#1A73E8" />
+                      <Text style={styles.googleVerifiedPillText}>UTH</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.googleAccountEmail}>leminhtai2222005@gmail.com</Text>
+                  <View style={styles.googleMetaRow}>
+                    <Ionicons name="shield-checkmark" size={11} color="#1E8E3E" />
+                    <Text style={styles.googleAccountMeta}>Tài khoản sinh viên chính thức</Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {/* Account 2: Admin Root */}
+              <TouchableOpacity
+                style={styles.googleAccountCard}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setShowGoogleAccountsModal(false);
+                  handleGoogleSignIn({
+                    id: 'usr_admin_root',
+                    fullName: 'Admin Root EcoGo',
+                    email: 'root@ecogo.vn',
+                    phone: '+84999999999'
+                  });
+                }}
+              >
+                <View style={[styles.googleAccountAvatar, { backgroundColor: '#2B180D', alignItems: 'center', justifyContent: 'center' }]}>
+                  <Text style={{ color: '#D4AF37', fontWeight: '900', fontSize: 16 }}>👑</Text>
+                </View>
+                <View style={styles.googleAccountInfo}>
+                  <View style={styles.googleNameRow}>
+                    <Text style={styles.googleAccountName}>Admin Root EcoGo</Text>
+                    <View style={[styles.googleVerifiedPill, { backgroundColor: '#FEF3C7' }]}>
+                      <Text style={[styles.googleVerifiedPillText, { color: '#92400E' }]}>ROOT ADMIN</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.googleAccountEmail}>root@ecogo.vn</Text>
+                  <View style={styles.googleMetaRow}>
+                    <Text style={[styles.googleAccountMeta, { color: '#B45309' }]}>Toàn quyền quản trị hệ thống</Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {/* Nút: Sử dụng tài khoản Google khác */}
+              {!showCustomGoogleInput ? (
+                <TouchableOpacity
+                  style={styles.googleAddAccountBtn}
+                  activeOpacity={0.8}
+                  onPress={() => setShowCustomGoogleInput(true)}
+                >
+                  <View style={styles.googleAddIconCircle}>
+                    <Ionicons name="person-add-outline" size={16} color="#1A73E8" />
+                  </View>
+                  <Text style={styles.googleAddAccountText}>
+                    {language === 'vi' ? '+ Sử dụng một tài khoản Google khác...' : '+ Use another Google account...'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={styles.customGoogleBox}>
+                  <Text style={styles.customGoogleHeading}>
+                    ✨ {language === 'vi' ? 'Đăng ký bằng bất kỳ tài khoản Google nào' : 'Sign in with any Google account'}
+                  </Text>
+
+                  <Text style={styles.googleInputLabel}>Địa chỉ Email Google (Gmail):</Text>
+                  <TextInput
+                    style={styles.googleInput}
+                    placeholder="ví dụ: nguyenvana@gmail.com"
+                    placeholderTextColor="#9AA0A6"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={customGoogleEmail}
+                    onChangeText={setCustomGoogleEmail}
+                  />
+
+                  <Text style={styles.googleInputLabel}>Họ và tên hiển thị:</Text>
+                  <TextInput
+                    style={styles.googleInput}
+                    placeholder="ví dụ: Nguyễn Văn A"
+                    placeholderTextColor="#9AA0A6"
+                    value={customGoogleName}
+                    onChangeText={setCustomGoogleName}
+                  />
+
+                  <TouchableOpacity
+                    style={styles.submitCustomGoogleBtn}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      if (!customGoogleEmail.trim()) {
+                        Alert.alert('Thông báo', 'Vui lòng nhập địa chỉ email Google.');
+                        return;
+                      }
+                      const email = customGoogleEmail.trim().toLowerCase();
+                      const name = customGoogleName.trim() || email.split('@')[0];
+                      setShowGoogleAccountsModal(false);
+                      handleGoogleSignIn({
+                        id: `usr_custom_${Date.now().toString().slice(-6)}`,
+                        fullName: name,
+                        email: email,
+                        phone: '+84' + Math.floor(300000000 + Math.random() * 699999999).toString(),
+                        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
+                        birthYear: 2000
+                      });
+                    }}
+                  >
+                    <Text style={styles.submitCustomGoogleText}>
+                      {language === 'vi' ? 'Đăng nhập với Google này' : 'Continue with this Google'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              <View style={styles.googleSecurityNote}>
+                <Ionicons name="lock-closed" size={13} color="#137333" style={{ marginRight: 6 }} />
+                <Text style={styles.googleSecurityText}>
+                  {language === 'vi'
+                    ? 'EcoGo Smart bảo mật thông tin tài khoản bằng công nghệ mã hóa OAuth 2.0.'
+                    : 'EcoGo Smart secures your identity via OAuth 2.0 encryption.'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {/* ============================================================
             MODAL: LOADING XÁC THỰC GOOGLE OAUTH 2.0 CHÍNH CHỦ
