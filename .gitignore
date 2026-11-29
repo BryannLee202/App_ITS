@@ -27,3 +27,6 @@ yarn-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+dist_web/
+*/dist_web/

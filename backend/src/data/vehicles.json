@@ -22,7 +22,7 @@
     ],
     "rating": 4.95,
     "totalTrips": 210,
-    "status": "AVAILABLE",
+    "status": "IN_USE",
     "stationId": "hub-chuvanan-01",
     "telematics": {
       "latitude": 10.8116,
@@ -31,8 +31,8 @@
       "heading": 90,
       "batteryLevelPct": 96,
       "fuelLevelPct": null,
-      "isLocked": true,
-      "isEngineOn": false,
+      "isLocked": false,
+      "isEngineOn": true,
       "odometerKm": 3420,
       "tirePressurePsi": {
         "fl": 34,
@@ -373,7 +373,7 @@
     ],
     "rating": 4.96,
     "totalTrips": 168,
-    "status": "AVAILABLE",
+    "status": "RENTED",
     "stationId": "hub-landmark-01",
     "telematics": {
       "latitude": 10.8021,
@@ -382,8 +382,8 @@
       "heading": 45,
       "batteryLevelPct": 94,
       "fuelLevelPct": null,
-      "isLocked": true,
-      "isEngineOn": false,
+      "isLocked": false,
+      "isEngineOn": true,
       "odometerKm": 12450,
       "tirePressurePsi": {
         "fl": 34,

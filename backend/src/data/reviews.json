@@ -1,0 +1,41 @@
+[
+  {
+    "id": "rev_001",
+    "tripId": "trip_demo_101",
+    "customerName": "Lê Minh Tài",
+    "customerPhone": "0386726647",
+    "vehicleName": "Hyundai Ioniq 5 Prestige",
+    "plateNumber": "51K-889.99",
+    "rating": 5,
+    "comment": "Trải nghiệm mở khóa xe bằng BLE cực kỳ mượt mà, xe sạch sẽ, pin đầy 95%. Hệ thống Làn sóng xanh GLOSA hỗ trợ đi qua 3 ngã tư không phải dừng đèn đỏ rất ấn tượng!",
+    "tags": ["Xe sạch sẽ", "Mở khóa nhanh", "Làn sóng xanh tốt"],
+    "createdAt": "2026-11-20T14:30:00.000Z",
+    "adminReply": "Cảm ơn bạn đã tin tưởng dịch vụ di chuyển xanh EcoGo Smart. Chúc bạn luôn có những hành trình an toàn!"
+  },
+  {
+    "id": "rev_002",
+    "tripId": "trip_demo_099",
+    "customerName": "Hoàng Nam",
+    "customerPhone": "0908123456",
+    "vehicleName": "VinFast VF 3 Mini-SUV",
+    "plateNumber": "51L-902.14",
+    "rating": 5,
+    "comment": "Giá thuê theo giờ rất sinh viên, nhận xe tại trạm Hub Landmark 81 cực kỳ thuận tiện. Đề xuất mở thêm trạm ở khu vực Thủ Đức.",
+    "tags": ["Giá hợp lý", "Nhận xe 24/7", "Đề xuất mở trạm"],
+    "createdAt": "2026-11-22T09:15:00.000Z",
+    "adminReply": "EcoGo đã ghi nhận đề xuất của bạn và đang hoàn thiện trạm sạc mới tại UTH Cơ sở 2!"
+  },
+  {
+    "id": "rev_003",
+    "tripId": "trip_demo_098",
+    "customerName": "Nguyễn Bích Phương",
+    "customerPhone": "0934567890",
+    "vehicleName": "VinFast Klara S",
+    "plateNumber": "59-X3 789.12",
+    "rating": 4.8,
+    "comment": "Xe máy điện chạy êm, cốp rộng, trả xe tại trạm quét mã QR xong trong 30 giây. Rất hài lòng với dịch vụ.",
+    "tags": ["Xe máy điện êm", "Trả xe nhanh"],
+    "createdAt": "2026-11-23T18:00:00.000Z",
+    "adminReply": null
+  }
+]

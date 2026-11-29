@@ -21,7 +21,8 @@
     "totalCo2SavedKg": 128.5,
     "memberTier": "DIAMOND_GREEN",
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "authProvider": "PHONE"
+    "authProvider": "PHONE",
+    "isLocked": false
   },
   {
     "id": "usr_demo_01",
@@ -46,7 +47,8 @@
     "memberTier": "DIAMOND_GREEN",
     "createdAt": "2026-10-15T08:00:00.000Z",
     "authProvider": "GOOGLE",
-    "googleId": "gg_123456"
+    "googleId": "gg_123456",
+    "isLocked": false
   },
   {
     "id": "usr_6476_7473",
@@ -66,6 +68,7 @@
     "ecoCoins": 180,
     "totalCo2SavedKg": 42.8,
     "memberTier": "DIAMOND_GREEN",
-    "createdAt": "2026-11-14T11:46:57.473Z"
+    "createdAt": "2026-11-14T11:46:57.473Z",
+    "isLocked": false
   }
 ]
