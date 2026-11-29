@@ -133,9 +133,67 @@ export default function OnboardingAuthFlow({ onComplete, theme = THEME_PRESETS.S
     };
   }, []);
 
-  // Xử lý bấm nút Google: Mở cửa sổ chọn hoặc nhập bất kỳ tài khoản Google nào
-  const handleGoogleButtonPress = () => {
-    setShowGoogleAccountsModal(true);
+  // Xử lý bấm nút Google: Mở cửa sổ đăng nhập Google chính chủ chuẩn OAuth 2.0
+  const handleGoogleButtonPress = async () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      Alert.alert('Thông báo', 'Vui lòng sử dụng trình duyệt Web để đăng nhập Google OAuth.');
+      return;
+    }
+
+    let clientId = oauthConfig.googleClientId;
+    if (!clientId) {
+      try {
+        const freshCfg = await ApiService.getOAuthConfig();
+        if (freshCfg && freshCfg.googleClientId) {
+          clientId = freshCfg.googleClientId;
+          setOauthConfig({ googleClientId: clientId });
+        }
+      } catch (e) {}
+    }
+
+    if (!clientId) {
+      clientId = '778720263974-gdiovl0ie6qnmtrlafbp271svufbaifh.apps.googleusercontent.com';
+    }
+
+    // 1. Ưu tiên 1: Bật Google Identity Services (GSI) Token Client chuẩn của Google
+    if (window.google?.accounts?.oauth2) {
+      try {
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'profile email',
+          callback: async (tokenResponse) => {
+            if (tokenResponse && tokenResponse.access_token) {
+              setGoogleLoading(true);
+              try {
+                const res = await ApiService.googleOAuthVerify({
+                  accessToken: tokenResponse.access_token
+                });
+                setGoogleLoading(false);
+                if (res && res.success && res.user && onComplete) {
+                  onComplete(res.user, res.token);
+                }
+              } catch (err) {
+                setGoogleLoading(false);
+                Alert.alert('Lỗi xác thực Google', err.message || 'Không thể kết nối Google OAuth.');
+              }
+            }
+          }
+        });
+        tokenClient.requestAccessToken({ prompt: 'select_account' });
+        return;
+      } catch (e) {}
+    }
+
+    // 2. Ưu tiên 2: Chuyển hướng trực tiếp sang trang xác thực Google OAuth 2.0 chính chủ
+    const redirectUri = window.location.origin;
+    const oauthUrl =
+      'https://accounts.google.com/o/oauth2/v2/auth' +
+      `?client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      '&response_type=token' +
+      `&scope=${encodeURIComponent('profile email')}` +
+      '&prompt=select_account';
+    window.location.href = oauthUrl;
   };
 
   const handleGoogleSignIn = async (account) => {
