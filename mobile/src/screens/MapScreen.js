@@ -185,6 +185,123 @@ const SAIGON_QUICK_AREAS = [
   }
 ];
 
+const DEFAULT_SHOCKWAVE_SEGMENTS = [
+  {
+    id: 'sw-hang-xanh-dbp',
+    name: 'Ngã tư Hàng Xanh – Điện Biên Phủ',
+    corridor: 'Trục Điện Biên Phủ → Cầu Sài Gòn',
+    coordinates: [
+      [10.7998, 106.7102],
+      [10.7991, 106.7138],
+      [10.7985, 106.7175],
+      [10.7968, 106.7198]
+    ],
+    bottleneck: { lat: 10.7985, lng: 106.7175, name: 'Nút giao Hàng Xanh' },
+    flowQ1: 1360,
+    densityK1: 28,
+    flowQ2: 520,
+    densityK2: 96,
+    warningDistanceKm: 1.8,
+    detourSuggestion: 'Tránh trước 1.8 km: rẽ Chu Văn An → Ung Văn Khiêm để vòng qua Hàng Xanh.',
+    distanceToUserKm: 1.7,
+    color: '#EF4444',
+    analysis: {
+      upstreamDensityVehKm: 28,
+      bottleneckDensityVehKm: 96,
+      shockwaveSpeedKmh: -12.4,
+      isPropagatingUpstream: true,
+      congestionSeverity: 'HIGH',
+      recommendation: 'Cảnh báo: Sóng xung kích ùn tắc đang lan ngược 12 km/h. Đề xuất chuyển làn hoặc rẽ đường tránh.'
+    }
+  },
+  {
+    id: 'sw-dinh-bo-linh',
+    name: 'Đinh Bộ Lĩnh – Bạch Đằng',
+    corridor: 'Hướng Cầu Bình Triệu → Hàng Xanh',
+    coordinates: [
+      [10.8162, 106.7115],
+      [10.8124, 106.7117],
+      [10.8085, 106.7116],
+      [10.8034, 106.7112]
+    ],
+    bottleneck: { lat: 10.8085, lng: 106.7116, name: 'Giao lộ Đinh Bộ Lĩnh – Bùi Đình Túy' },
+    flowQ1: 1180,
+    densityK1: 26,
+    flowQ2: 950,
+    densityK2: 64,
+    warningDistanceKm: 1.5,
+    detourSuggestion: 'Mật độ đông dần: giữ làn giữa hoặc đi hướng Phan Đăng Lưu – Nơ Trang Long.',
+    distanceToUserKm: 0.43,
+    color: '#F59E0B',
+    analysis: {
+      upstreamDensityVehKm: 26,
+      bottleneckDensityVehKm: 64,
+      shockwaveSpeedKmh: -6.1,
+      isPropagatingUpstream: true,
+      congestionSeverity: 'MEDIUM',
+      recommendation: 'Cảnh báo: Sóng xung kích ùn tắc đang lan ngược 6 km/h. Đề xuất chuyển làn hoặc rẽ đường tránh.'
+    }
+  },
+  {
+    id: 'sw-chu-van-an',
+    name: 'Chu Văn An – Phan Chu Trinh',
+    corridor: 'Khu vực EcoGo Hub Bình Thạnh',
+    coordinates: [
+      [10.8135, 106.7048],
+      [10.8116, 106.7094],
+      [10.8104, 106.7135],
+      [10.8088, 106.7165]
+    ],
+    bottleneck: { lat: 10.8116, lng: 106.7094, name: 'EcoGo Hub Chu Văn An' },
+    flowQ1: 840,
+    densityK1: 18,
+    flowQ2: 910,
+    densityK2: 24,
+    warningDistanceKm: 0,
+    detourSuggestion: 'Tuyến thông thoáng, phù hợp duy trì Làn sóng xanh GLOSA 42 km/h.',
+    distanceToUserKm: 0.08,
+    color: '#10B981',
+    analysis: {
+      upstreamDensityVehKm: 18,
+      bottleneckDensityVehKm: 24,
+      shockwaveSpeedKmh: 11.7,
+      isPropagatingUpstream: false,
+      congestionSeverity: 'LOW',
+      recommendation: 'Dòng xe thông suốt, không có hiện tượng dồn toa.'
+    }
+  }
+];
+
+const SHOCKWAVE_SIM_PRESETS = [
+  {
+    id: 'free',
+    label: 'Thông thoáng',
+    badgeColor: '#10B981',
+    q1: 860,
+    k1: 18,
+    q2: 940,
+    k2: 25
+  },
+  {
+    id: 'busy',
+    label: 'Đông giờ tan tầm',
+    badgeColor: '#F59E0B',
+    q1: 1200,
+    k1: 26,
+    q2: 940,
+    k2: 66
+  },
+  {
+    id: 'jam',
+    label: 'Nút cổ chai nặng',
+    badgeColor: '#EF4444',
+    q1: 1400,
+    k1: 28,
+    q2: 480,
+    k2: 98
+  }
+];
+
 export default function MapScreen({
   theme = THEME_PRESETS.MINT,
   navigation,
@@ -216,14 +333,90 @@ export default function MapScreen({
   const [searchingAddress, setSearchingAddress] = useState(false);
   const [reservedChargerToast, setReservedChargerToast] = useState(null);
 
+  // LWR Traffic Shockwave ITS Layer State
+  const [showShockwaveLayer, setShowShockwaveLayer] = useState(true);
+  const [shockwaveSegments, setShockwaveSegments] = useState(DEFAULT_SHOCKWAVE_SEGMENTS);
+  const [activeShockwave, setActiveShockwave] = useState(DEFAULT_SHOCKWAVE_SEGMENTS[0]);
+  const [showShockwaveModal, setShowShockwaveModal] = useState(false);
+  const [activeSimPreset, setActiveSimPreset] = useState('jam');
+  const [simResult, setSimResult] = useState(null);
+  const [simLoading, setSimLoading] = useState(false);
+
+  const loadShockwaveLayer = async (lat, lng) => {
+    try {
+      const res = await ApiService.getShockwaveMap(lat, lng);
+      if (res?.success && Array.isArray(res.data?.segments) && res.data.segments.length > 0) {
+        setShockwaveSegments(res.data.segments);
+        setActiveShockwave((prev) => {
+          if (prev) {
+            const matched = res.data.segments.find((s) => s.id === prev.id);
+            if (matched) return matched;
+          }
+          return res.data.summary?.primaryAlert || res.data.segments[0];
+        });
+      }
+    } catch (err) {
+      // Keep fallback LWR segments so map remains functional offline
+    }
+  };
+
+  const runShockwaveSimulation = async (preset) => {
+    setActiveSimPreset(preset.id);
+    setSimLoading(true);
+    try {
+      const res = await ApiService.calculateShockwave({
+        q1: preset.q1,
+        k1: preset.k1,
+        q2: preset.q2,
+        k2: preset.k2
+      });
+      if (res?.success && res.analysis) {
+        setSimResult({
+          ...preset,
+          theory: res.theory,
+          analysis: res.analysis
+        });
+      }
+    } catch (e) {
+      const vw = Math.round(((preset.q2 - preset.q1) / (preset.k2 - preset.k1)) * 10) / 10;
+      const severity = preset.k2 > 80 ? 'HIGH' : preset.k2 > 45 ? 'MEDIUM' : 'LOW';
+      setSimResult({
+        ...preset,
+        theory: 'Lighthill-Whitham-Richards (LWR) Shockwave Model (v_w = Δq / Δk)',
+        analysis: {
+          upstreamDensityVehKm: preset.k1,
+          bottleneckDensityVehKm: preset.k2,
+          shockwaveSpeedKmh: vw,
+          isPropagatingUpstream: vw < 0,
+          congestionSeverity: severity,
+          recommendation:
+            vw < 0
+              ? `Cảnh báo: Sóng xung kích ùn tắc đang lan ngược ${Math.abs(Math.round(vw))} km/h. Đề xuất chuyển làn hoặc rẽ đường tránh.`
+              : 'Dòng xe thông suốt, không có hiện tượng dồn toa.'
+        }
+      });
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadStationsAndVehicles(
       userLocation.latitude,
       userLocation.longitude,
       userLocation.address
     );
+    loadShockwaveLayer(userLocation.latitude, userLocation.longitude);
     requestRealBrowserGps();
   }, []);
+
+  useEffect(() => {
+    if (!showShockwaveLayer) return undefined;
+    const timer = setInterval(() => {
+      loadShockwaveLayer(userLocation.latitude, userLocation.longitude);
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [showShockwaveLayer, userLocation.latitude, userLocation.longitude]);
 
   const requestRealBrowserGps = () => {
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -245,6 +438,7 @@ export default function MapScreen({
           setLocatingGps(false);
 
           await loadStationsAndVehicles(lat, lng, cleanAddr);
+          loadShockwaveLayer(lat, lng);
         },
         () => {
           setLocatingGps(false);
@@ -276,6 +470,7 @@ export default function MapScreen({
         setShowLocationModal(false);
         setCustomSearchAddress('');
         await loadStationsAndVehicles(lat, lng, label);
+        loadShockwaveLayer(lat, lng);
       }
     } catch (e) {
       console.warn('Geocode error:', e.message);
@@ -293,6 +488,7 @@ export default function MapScreen({
     });
     setShowLocationModal(false);
     await loadStationsAndVehicles(area.lat, area.lng, area.name);
+    loadShockwaveLayer(area.lat, area.lng);
   };
 
   const loadStationsAndVehicles = async (lat, lng, areaLabel) => {
@@ -359,6 +555,9 @@ export default function MapScreen({
           if (data && data.type === 'SELECT_STATION' && data.stationId) {
             const found = stations.find((s) => s.id === data.stationId);
             if (found) setSelectedStation(found);
+          } else if (data && data.type === 'SELECT_SHOCKWAVE' && data.segmentId) {
+            const foundSeg = shockwaveSegments.find((s) => s.id === data.segmentId);
+            if (foundSeg) setActiveShockwave(foundSeg);
           } else if (data && data.type === 'ROUTE_SUMMARY') {
             setRouteSummary({
               distanceKm: data.distanceKm,
@@ -372,7 +571,7 @@ export default function MapScreen({
       window.addEventListener('message', handleMessage);
       return () => window.removeEventListener('message', handleMessage);
     }
-  }, [stations]);
+  }, [stations, shockwaveSegments]);
 
   const filteredStations = useMemo(() => {
     if (mapFilter === 'ALL') return stations;
@@ -495,18 +694,134 @@ export default function MapScreen({
             transform: scale(1.08);
             z-index: 999 !important;
           }
+          .sw-badge {
+            padding: 3px 8px;
+            border-radius: 99px;
+            font-weight: 800;
+            font-size: 10px;
+            color: #FFFFFF;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            border: 1.5px solid rgba(255,255,255,0.92);
+          }
+          .sw-high {
+            background: #EF4444;
+            animation: swBlink 1.5s infinite;
+          }
+          .sw-medium {
+            background: #F59E0B;
+          }
+          .sw-low {
+            background: #10B981;
+          }
+          .sw-selected {
+            transform: scale(1.12);
+            box-shadow: 0 0 0 3px rgba(29,29,31,0.35), 0 4px 12px rgba(0,0,0,0.3);
+          }
+          @keyframes swBlink {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+            50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+          }
+          @keyframes shockwaveFlow {
+            from { stroke-dashoffset: 0; }
+            to { stroke-dashoffset: 36; }
+          }
+          .shockwave-animated-line {
+            animation: shockwaveFlow 1.1s linear infinite;
+          }
         </style>
       </head>
       <body>
         <div id="map"></div>
         <script>
-          const map = L.map('map', { zoomControl: false }).setView([${uLat}, ${uLng}], 15);
+          const map = L.map('map', { zoomControl: false }).setView([${uLat}, ${uLng}], ${showShockwaveLayer ? 14 : 15});
 
           // Official OpenStreetMap Standard Tile Server (100% Free, No API Key Required)
           L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '© OpenStreetMap'
           }).addTo(map);
+
+          // 0. Render LWR Traffic Shockwave Color-Coded Corridors (Green / Amber / Red)
+          const showShockwave = ${showShockwaveLayer ? 'true' : 'false'};
+          const swSegments = ${JSON.stringify(shockwaveSegments)};
+          const activeSwId = ${JSON.stringify(activeShockwave?.id || '')};
+
+          if (showShockwave && Array.isArray(swSegments)) {
+            swSegments.forEach(seg => {
+              const sev = seg.analysis?.congestionSeverity || 'LOW';
+              const vw = seg.analysis?.shockwaveSpeedKmh ?? 0;
+              const isSelected = seg.id === activeSwId;
+              const baseColor = seg.color || (sev === 'HIGH' ? '#EF4444' : sev === 'MEDIUM' ? '#F59E0B' : '#10B981');
+
+              // Soft outer aura band
+              L.polyline(seg.coordinates, {
+                color: baseColor,
+                weight: sev === 'HIGH' ? 14 : sev === 'MEDIUM' ? 11 : 9,
+                opacity: isSelected ? 0.36 : 0.22,
+                lineCap: 'round',
+                lineJoin: 'round'
+              }).addTo(map);
+
+              // Main traffic color band
+              const mainLine = L.polyline(seg.coordinates, {
+                color: baseColor,
+                weight: sev === 'HIGH' ? 7 : 6,
+                opacity: 0.92,
+                lineCap: 'round',
+                lineJoin: 'round'
+              }).addTo(map);
+
+              mainLine.on('click', () => {
+                window.parent.postMessage(JSON.stringify({ type: 'SELECT_SHOCKWAVE', segmentId: seg.id }), '*');
+              });
+
+              // Animated upstream shockwave dashes for propagating congestion (v_w < 0)
+              if (sev === 'HIGH' || (sev === 'MEDIUM' && vw < 0)) {
+                L.polyline(seg.coordinates, {
+                  color: '#FFFFFF',
+                  weight: 2.5,
+                  opacity: 0.85,
+                  dashArray: '8, 10',
+                  className: 'shockwave-animated-line'
+                }).addTo(map);
+              }
+
+              // Bottleneck warning circle & live v_w pill
+              if (seg.bottleneck) {
+                if (sev === 'HIGH' || sev === 'MEDIUM') {
+                  L.circle([seg.bottleneck.lat, seg.bottleneck.lng], {
+                    radius: sev === 'HIGH' ? 180 : 120,
+                    color: baseColor,
+                    weight: 1.5,
+                    fillColor: baseColor,
+                    fillOpacity: sev === 'HIGH' ? 0.16 : 0.1
+                  }).addTo(map);
+                }
+
+                const badgeCls = 'sw-badge ' + (sev === 'HIGH' ? 'sw-high' : sev === 'MEDIUM' ? 'sw-medium' : 'sw-low') + (isSelected ? ' sw-selected' : '');
+                const label = sev === 'HIGH'
+                  ? '🌊 ' + vw + ' km/h'
+                  : sev === 'MEDIUM'
+                  ? '⚠ ' + vw + ' km/h'
+                  : '✓ Thoáng';
+                const swIcon = L.divIcon({
+                  className: '',
+                  html: '<div class="' + badgeCls + '">' + label + '</div>',
+                  iconSize: [96, 22],
+                  iconAnchor: [48, 11]
+                });
+                const swMarker = L.marker([seg.bottleneck.lat, seg.bottleneck.lng], { icon: swIcon, zIndexOffset: sev === 'HIGH' ? 600 : 300 }).addTo(map);
+                swMarker.on('click', () => {
+                  window.parent.postMessage(JSON.stringify({ type: 'SELECT_SHOCKWAVE', segmentId: seg.id }), '*');
+                });
+              }
+            });
+          }
 
           // 1. Render User Live GPS Marker
           const userIcon = L.divIcon({
@@ -554,9 +869,14 @@ export default function MapScreen({
                   const route = data.routes[0];
                   const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
                   L.polyline(coords, {
-                    color: '${mintColor}',
-                    weight: 5,
-                    opacity: 0.92
+                    color: '#FFFFFF',
+                    weight: 7,
+                    opacity: 0.9
+                  }).addTo(map);
+                  L.polyline(coords, {
+                    color: '#0284C7',
+                    weight: 4,
+                    opacity: 0.96
                   }).addTo(map);
 
                   const distKm = (route.distance / 1000).toFixed(1);
@@ -570,7 +890,7 @@ export default function MapScreen({
               })
               .catch(() => {
                 L.polyline([[${uLat}, ${uLng}], [${selLat}, ${selLng}]], {
-                  color: '${mintColor}',
+                  color: '#0284C7',
                   weight: 3,
                   dashArray: '6, 6'
                 }).addTo(map);
@@ -580,7 +900,7 @@ export default function MapScreen({
       </body>
       </html>
     `;
-  }, [userLocation, filteredStations, selectedStation, theme.primary]);
+  }, [userLocation, filteredStations, selectedStation, theme.primary, showShockwaveLayer, shockwaveSegments, activeShockwave]);
 
   const isChargerFocus =
     mapFilter === 'CHARGER' || selectedStation?.category === 'CHARGER';
@@ -660,10 +980,54 @@ export default function MapScreen({
             );
           })}
         </View>
+
+        {/* LWR Traffic Shockwave Layer Toggle & 3-Color Band Legend */}
+        <View style={styles.shockwaveBarRow}>
+          <TouchableOpacity
+            style={[
+              styles.shockwaveTogglePill,
+              showShockwaveLayer && styles.shockwaveTogglePillActive
+            ]}
+            activeOpacity={0.85}
+            onPress={() => setShowShockwaveLayer((prev) => !prev)}
+          >
+            <Ionicons
+              name="pulse-outline"
+              size={13}
+              color={showShockwaveLayer ? '#FFFFFF' : '#1D1D1F'}
+            />
+            <Text
+              style={[
+                styles.shockwaveToggleText,
+                showShockwaveLayer && styles.shockwaveToggleTextActive
+              ]}
+            >
+              Sóng ùn tắc LWR
+            </Text>
+          </TouchableOpacity>
+
+          {showShockwaveLayer && (
+            <TouchableOpacity
+              style={styles.shockwaveLegendPill}
+              activeOpacity={0.85}
+              onPress={() => {
+                setShowShockwaveModal(true);
+                if (!simResult) runShockwaveSimulation(SHOCKWAVE_SIM_PRESETS[2]);
+              }}
+            >
+              <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+              <Text style={styles.legendLabel}>Thoáng</Text>
+              <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+              <Text style={styles.legendLabel}>Đông</Text>
+              <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+              <Text style={styles.legendLabel}>Sóng ngược</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* ============================================================
-          2. REAL INTERACTIVE OPENSTREETMAP WITH OSRM ROUTING
+          2. REAL INTERACTIVE OPENSTREETMAP WITH OSRM ROUTING & LWR SHOCKWAVE
          ============================================================ */}
       <View style={styles.mapCanvas}>
         {Platform.OS === 'web' ? (
@@ -676,6 +1040,90 @@ export default function MapScreen({
           <View style={styles.nativeMapFallback}>
             <Text style={styles.nativeFallbackText}>Bản đồ Trạm EcoGo TP.HCM</Text>
           </View>
+        )}
+
+        {/* Live LWR Shockwave Alert Card */}
+        {showShockwaveLayer && activeShockwave && !reservedChargerToast && (
+          <TouchableOpacity
+            style={[
+              styles.shockwaveBanner,
+              {
+                borderLeftColor:
+                  activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                    ? '#EF4444'
+                    : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                    ? '#F59E0B'
+                    : '#10B981'
+              }
+            ]}
+            activeOpacity={0.9}
+            onPress={() => {
+              setShowShockwaveModal(true);
+              if (!simResult) runShockwaveSimulation(SHOCKWAVE_SIM_PRESETS[2]);
+            }}
+          >
+            <View style={styles.shockwaveBannerTop}>
+              <View style={styles.shockwaveTitleWrap}>
+                <View
+                  style={[
+                    styles.shockwaveSevDot,
+                    {
+                      backgroundColor:
+                        activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                          ? '#EF4444'
+                          : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                          ? '#F59E0B'
+                          : '#10B981'
+                    }
+                  ]}
+                />
+                <Text style={styles.shockwaveBannerTitle} numberOfLines={1}>
+                  {activeShockwave.name}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.shockwaveVwBadge,
+                  {
+                    backgroundColor:
+                      activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                        ? '#FEE2E2'
+                        : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                        ? '#FEF3C7'
+                        : '#D1FAE5'
+                  }
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.shockwaveVwText,
+                    {
+                      color:
+                        activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                          ? '#B91C1C'
+                          : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                          ? '#B45309'
+                          : '#047857'
+                    }
+                  ]}
+                >
+                  v_w = {activeShockwave.analysis?.shockwaveSpeedKmh} km/h
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.shockwaveBannerSub} numberOfLines={2}>
+              {activeShockwave.detourSuggestion || activeShockwave.analysis?.recommendation}
+            </Text>
+            <View style={styles.shockwaveBannerFooter}>
+              <Text style={styles.shockwaveMetaText}>
+                Mật độ k₂ = {activeShockwave.analysis?.bottleneckDensityVehKm} xe/km ·{' '}
+                {activeShockwave.analysis?.isPropagatingUpstream
+                  ? 'Sóng dừng lan ngược dòng'
+                  : 'Dòng xe ổn định'}
+              </Text>
+              <Text style={styles.shockwaveMoreLink}>Chi tiết LWR ›</Text>
+            </View>
+          </TouchableOpacity>
         )}
 
         {reservedChargerToast && (
@@ -923,6 +1371,136 @@ export default function MapScreen({
                   <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
                 </TouchableOpacity>
               ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ============================================================
+          MODAL: LWR TRAFFIC SHOCKWAVE ANALYTICS & LIVE API SIMULATOR
+         ============================================================ */}
+      <Modal
+        visible={showShockwaveModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowShockwaveModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.locModalSheet, { maxHeight: '86%' }]}>
+            <View style={styles.locModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.locModalTitle}>Mô hình Sóng xung kích LWR (ITS)</Text>
+                <Text style={styles.swModalFormula}>
+                  Công thức: v_w = (q₂ − q₁) / (k₂ − k₁) · v_w &lt; 0 là sóng dừng lan ngược
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.locCloseBtn}
+                onPress={() => setShowShockwaveModal(false)}
+              >
+                <Ionicons name="close" size={18} color="#1D1D1F" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {/* Color Band Legend Explanation */}
+              <View style={styles.swLegendCard}>
+                <View style={styles.swLegendItem}>
+                  <View style={[styles.swLegendSwatch, { backgroundColor: '#10B981' }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.swLegendTitle}>Xanh lá · Thông thoáng (k₂ ≤ 45 xe/km)</Text>
+                    <Text style={styles.swLegendDesc}>Không có sóng dừng, tối ưu chạy Làn sóng xanh.</Text>
+                  </View>
+                </View>
+                <View style={styles.swLegendItem}>
+                  <View style={[styles.swLegendSwatch, { backgroundColor: '#F59E0B' }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.swLegendTitle}>Vàng cam · Đông chậm (45 &lt; k₂ ≤ 80 xe/km)</Text>
+                    <Text style={styles.swLegendDesc}>Tốc độ giảm nhẹ, bắt đầu hình thành sóng chậm.</Text>
+                  </View>
+                </View>
+                <View style={styles.swLegendItem}>
+                  <View style={[styles.swLegendSwatch, { backgroundColor: '#EF4444' }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.swLegendTitle}>Đỏ + nét đứt động · Sóng ngược (k₂ &gt; 80 xe/km)</Text>
+                    <Text style={styles.swLegendDesc}>Ùn tắc lan ngược dòng (v_w &lt; 0), cảnh báo rẽ tránh sớm.</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Monitored Saigon Corridors */}
+              <Text style={styles.quickAreaHeading}>
+                Các trục đường đang quét trực tiếp ({shockwaveSegments.length} hành lang):
+              </Text>
+              {shockwaveSegments.map((seg) => {
+                const isAct = activeShockwave?.id === seg.id;
+                const sev = seg.analysis?.congestionSeverity || 'LOW';
+                const c = sev === 'HIGH' ? '#EF4444' : sev === 'MEDIUM' ? '#F59E0B' : '#10B981';
+                return (
+                  <TouchableOpacity
+                    key={seg.id}
+                    style={[styles.swCorridorCard, isAct && { borderColor: c, backgroundColor: '#FAFAF9' }]}
+                    onPress={() => {
+                      setActiveShockwave(seg);
+                      setShowShockwaveModal(false);
+                    }}
+                  >
+                    <View style={styles.swCorridorHeader}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                        <View style={[styles.shockwaveSevDot, { backgroundColor: c }]} />
+                        <Text style={styles.swCorridorName} numberOfLines={1}>
+                          {seg.name}
+                        </Text>
+                      </View>
+                      <Text style={[styles.swCorridorVw, { color: c }]}>
+                        v_w = {seg.analysis?.shockwaveSpeedKmh} km/h
+                      </Text>
+                    </View>
+                    <Text style={styles.swCorridorStats}>
+                      q₁={seg.flowQ1}, k₁={seg.densityK1} → q₂={seg.flowQ2}, k₂={seg.densityK2} xe/km · Cách {seg.distanceToUserKm} km
+                    </Text>
+                    <Text style={styles.swCorridorAdvice}>{seg.detourSuggestion}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* Interactive Live API Simulator calling POST /api/its/shockwave */}
+              <Text style={[styles.quickAreaHeading, { marginTop: 12 }]}>
+                Kiểm thử trực tiếp API POST /api/its/shockwave:
+              </Text>
+              <View style={styles.simPresetRow}>
+                {SHOCKWAVE_SIM_PRESETS.map((preset) => {
+                  const active = activeSimPreset === preset.id;
+                  return (
+                    <TouchableOpacity
+                      key={preset.id}
+                      style={[
+                        styles.simPresetBtn,
+                        active && { backgroundColor: preset.badgeColor, borderColor: preset.badgeColor }
+                      ]}
+                      onPress={() => runShockwaveSimulation(preset)}
+                    >
+                      <Text style={[styles.simPresetText, active && { color: '#FFFFFF' }]}>
+                        {preset.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {simLoading ? (
+                <ActivityIndicator size="small" color={theme.primary} style={{ marginVertical: 12 }} />
+              ) : simResult ? (
+                <View style={styles.simResultBox}>
+                  <Text style={styles.simResultTitle}>
+                    Kết quả tính toán: v_w = {simResult.analysis.shockwaveSpeedKmh} km/h ({simResult.analysis.congestionSeverity})
+                  </Text>
+                  <Text style={styles.simResultSub}>
+                    Đầu vào: q₁ = {simResult.q1} xe/h, k₁ = {simResult.k1} xe/km | Điểm nghẽn: q₂ = {simResult.q2} xe/h, k₂ = {simResult.k2} xe/km
+                  </Text>
+                  <Text style={styles.simResultRec}>{simResult.analysis.recommendation}</Text>
+                </View>
+              ) : null}
             </ScrollView>
           </View>
         </View>
@@ -1378,5 +1956,255 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#1D1D1F'
+  },
+  shockwaveBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  shockwaveTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+    gap: 5,
+    borderWidth: 1,
+    borderColor: '#EBECE8'
+  },
+  shockwaveTogglePillActive: {
+    backgroundColor: '#DC2626',
+    borderColor: '#DC2626'
+  },
+  shockwaveToggleText: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  shockwaveToggleTextActive: {
+    color: '#FFFFFF'
+  },
+  shockwaveLegendPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 99,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#EBECE8'
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4
+  },
+  legendLabel: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#3A3A3C',
+    marginRight: 4
+  },
+  shockwaveBanner: {
+    position: 'absolute',
+    bottom: 10,
+    left: 12,
+    right: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.97)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#EBECE8',
+    borderLeftWidth: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4
+  },
+  shockwaveBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 3
+  },
+  shockwaveTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  shockwaveSevDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
+  },
+  shockwaveBannerTitle: {
+    flex: 1,
+    fontFamily: FONTS.family,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  shockwaveVwBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 99
+  },
+  shockwaveVwText: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    fontWeight: '800'
+  },
+  shockwaveBannerSub: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    color: '#3A3A3C',
+    lineHeight: 15
+  },
+  shockwaveBannerFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4
+  },
+  shockwaveMetaText: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    color: '#6E6E73',
+    fontWeight: '500'
+  },
+  shockwaveMoreLink: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0284C7'
+  },
+  swModalFormula: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    color: '#6E6E73',
+    marginTop: 2
+  },
+  swLegendCard: {
+    backgroundColor: '#F7F7F5',
+    borderRadius: 14,
+    padding: 10,
+    gap: 8,
+    marginBottom: 12
+  },
+  swLegendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  swLegendSwatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 4
+  },
+  swLegendTitle: {
+    fontFamily: FONTS.family,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  swLegendDesc: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    color: '#6E6E73'
+  },
+  swCorridorCard: {
+    borderWidth: 1,
+    borderColor: '#EBECE8',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+    backgroundColor: '#FFFFFF'
+  },
+  swCorridorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 3
+  },
+  swCorridorName: {
+    flex: 1,
+    fontFamily: FONTS.family,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  swCorridorVw: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    fontWeight: '800'
+  },
+  swCorridorStats: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    color: '#6E6E73',
+    marginBottom: 3
+  },
+  swCorridorAdvice: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    color: '#3A3A3C'
+  },
+  simPresetRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 10
+  },
+  simPresetBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    backgroundColor: '#F5F5F3'
+  },
+  simPresetText: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  simResultBox: {
+    backgroundColor: '#1D1D1F',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8
+  },
+  simResultTitle: {
+    fontFamily: FONTS.family,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4
+  },
+  simResultSub: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    color: '#D1D5DB',
+    marginBottom: 4
+  },
+  simResultRec: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    color: '#FDE68A',
+    fontWeight: '600'
   }
 });

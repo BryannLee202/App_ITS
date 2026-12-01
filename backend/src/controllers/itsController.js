@@ -48,6 +48,20 @@ exports.calculateShockwave = (req, res) => {
   });
 };
 
+exports.getShockwaveMap = (req, res) => {
+  const { lat = 10.8112, lng = 106.7088 } = req.query;
+
+  const data = ITSEngine.getRealtimeShockwaveMap(
+    parseFloat(lat),
+    parseFloat(lng)
+  );
+
+  return res.json({
+    success: true,
+    data
+  });
+};
+
 exports.calculateEco = (req, res) => {
   const { distanceKm = 15, powerType = 'ELECTRIC' } = req.query;
 

@@ -346,6 +346,17 @@ class ApiService {
     return this.request('/its/corridors');
   }
 
+  async getShockwaveMap(lat = 10.8112, lng = 106.7088) {
+    return this.request(`/its/shockwave-map?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+  }
+
+  async calculateShockwave(payload) {
+    return this.request('/its/shockwave', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
   // Notifications API
   async getNotifications() {
     return this.request('/notifications');
