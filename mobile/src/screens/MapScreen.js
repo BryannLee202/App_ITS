@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -334,13 +334,31 @@ export default function MapScreen({
   const [reservedChargerToast, setReservedChargerToast] = useState(null);
 
   // LWR Traffic Shockwave ITS Layer State
+  const iframeRef = useRef(null);
   const [showShockwaveLayer, setShowShockwaveLayer] = useState(true);
+  const [showShockwaveCard, setShowShockwaveCard] = useState(true);
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [shockwaveSegments, setShockwaveSegments] = useState(DEFAULT_SHOCKWAVE_SEGMENTS);
   const [activeShockwave, setActiveShockwave] = useState(DEFAULT_SHOCKWAVE_SEGMENTS[0]);
   const [showShockwaveModal, setShowShockwaveModal] = useState(false);
   const [activeSimPreset, setActiveSimPreset] = useState('jam');
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
+
+  const sendMapCommand = (cmdType) => {
+    try {
+      if (Platform.OS === 'web' && iframeRef.current && iframeRef.current.contentWindow) {
+        iframeRef.current.contentWindow.postMessage(JSON.stringify({ type: cmdType }), '*');
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    const t = setTimeout(() => sendMapCommand('INVALIDATE_SIZE'), 180);
+    return () => clearTimeout(t);
+  }, [isMapExpanded, showShockwaveCard]);
 
   const loadShockwaveLayer = async (lat, lng) => {
     try {
@@ -557,7 +575,10 @@ export default function MapScreen({
             if (found) setSelectedStation(found);
           } else if (data && data.type === 'SELECT_SHOCKWAVE' && data.segmentId) {
             const foundSeg = shockwaveSegments.find((s) => s.id === data.segmentId);
-            if (foundSeg) setActiveShockwave(foundSeg);
+            if (foundSeg) {
+              setActiveShockwave(foundSeg);
+              setShowShockwaveCard(true);
+            }
           } else if (data && data.type === 'ROUTE_SUMMARY') {
             setRouteSummary({
               distanceKm: data.distanceKm,
@@ -896,6 +917,22 @@ export default function MapScreen({
                 }).addTo(map);
               });
           }
+
+          // 4. Listen for parent zoom / resize commands so map expands smoothly without reload
+          window.addEventListener('resize', () => {
+            setTimeout(() => map.invalidateSize(), 80);
+          });
+          window.addEventListener('message', (event) => {
+            try {
+              const msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+              if (!msg || !msg.type) return;
+              if (msg.type === 'ZOOM_IN') map.zoomIn();
+              else if (msg.type === 'ZOOM_OUT') map.zoomOut();
+              else if (msg.type === 'INVALIDATE_SIZE') {
+                setTimeout(() => map.invalidateSize(), 60);
+              }
+            } catch (e) {}
+          });
         </script>
       </body>
       </html>
@@ -1032,6 +1069,7 @@ export default function MapScreen({
       <View style={styles.mapCanvas}>
         {Platform.OS === 'web' ? (
           <iframe
+            ref={iframeRef}
             title="EcoGo Live Saigon OpenStreetMap"
             srcDoc={leafletSrcDoc}
             style={{ width: '100%', height: '100%', border: 'none' }}
@@ -1042,88 +1080,174 @@ export default function MapScreen({
           </View>
         )}
 
-        {/* Live LWR Shockwave Alert Card */}
-        {showShockwaveLayer && activeShockwave && !reservedChargerToast && (
+        {/* Right Floating Map Controls: Expand/Collapse Map + Zoom In / Out */}
+        <View style={styles.mapControlsStack}>
           <TouchableOpacity
             style={[
-              styles.shockwaveBanner,
-              {
-                borderLeftColor:
-                  activeShockwave.analysis?.congestionSeverity === 'HIGH'
-                    ? '#EF4444'
-                    : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
-                    ? '#F59E0B'
-                    : '#10B981'
-              }
+              styles.mapCtrlBtn,
+              isMapExpanded && styles.mapCtrlBtnActive
             ]}
-            activeOpacity={0.9}
-            onPress={() => {
-              setShowShockwaveModal(true);
-              if (!simResult) runShockwaveSimulation(SHOCKWAVE_SIM_PRESETS[2]);
-            }}
+            activeOpacity={0.85}
+            onPress={() => setIsMapExpanded((prev) => !prev)}
+            accessibilityLabel={isMapExpanded ? 'Thu nhỏ bản đồ' : 'Phóng to bản đồ'}
           >
-            <View style={styles.shockwaveBannerTop}>
-              <View style={styles.shockwaveTitleWrap}>
-                <View
-                  style={[
-                    styles.shockwaveSevDot,
-                    {
-                      backgroundColor:
-                        activeShockwave.analysis?.congestionSeverity === 'HIGH'
-                          ? '#EF4444'
-                          : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
-                          ? '#F59E0B'
-                          : '#10B981'
-                    }
-                  ]}
-                />
-                <Text style={styles.shockwaveBannerTitle} numberOfLines={1}>
-                  {activeShockwave.name}
-                </Text>
+            <Ionicons
+              name={isMapExpanded ? 'contract-outline' : 'expand-outline'}
+              size={18}
+              color={isMapExpanded ? '#FFFFFF' : '#1D1D1F'}
+            />
+          </TouchableOpacity>
+          <View style={styles.mapCtrlDivider} />
+          <TouchableOpacity
+            style={styles.mapCtrlBtn}
+            activeOpacity={0.85}
+            onPress={() => sendMapCommand('ZOOM_IN')}
+            accessibilityLabel="Phóng to"
+          >
+            <Ionicons name="add" size={20} color="#1D1D1F" />
+          </TouchableOpacity>
+          <View style={styles.mapCtrlDivider} />
+          <TouchableOpacity
+            style={styles.mapCtrlBtn}
+            activeOpacity={0.85}
+            onPress={() => sendMapCommand('ZOOM_OUT')}
+            accessibilityLabel="Thu nhỏ"
+          >
+            <Ionicons name="remove" size={20} color="#1D1D1F" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Live LWR Shockwave Alert Card (with Hide button) OR Compact Restore Chip */}
+        {showShockwaveLayer && activeShockwave && !reservedChargerToast && (
+          showShockwaveCard ? (
+            <View
+              style={[
+                styles.shockwaveBanner,
+                {
+                  borderLeftColor:
+                    activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                      ? '#EF4444'
+                      : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                      ? '#F59E0B'
+                      : '#10B981'
+                }
+              ]}
+            >
+              <View style={styles.shockwaveBannerTop}>
+                <TouchableOpacity
+                  style={styles.shockwaveTitleWrap}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setShowShockwaveModal(true);
+                    if (!simResult) runShockwaveSimulation(SHOCKWAVE_SIM_PRESETS[2]);
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.shockwaveSevDot,
+                      {
+                        backgroundColor:
+                          activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                            ? '#EF4444'
+                            : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                            ? '#F59E0B'
+                            : '#10B981'
+                      }
+                    ]}
+                  />
+                  <Text style={styles.shockwaveBannerTitle} numberOfLines={1}>
+                    {activeShockwave.name}
+                  </Text>
+                </TouchableOpacity>
+
+                <View style={styles.shockwaveRightActions}>
+                  <View
+                    style={[
+                      styles.shockwaveVwBadge,
+                      {
+                        backgroundColor:
+                          activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                            ? '#FEE2E2'
+                            : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                            ? '#FEF3C7'
+                            : '#D1FAE5'
+                      }
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.shockwaveVwText,
+                        {
+                          color:
+                            activeShockwave.analysis?.congestionSeverity === 'HIGH'
+                              ? '#B91C1C'
+                              : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
+                              ? '#B45309'
+                              : '#047857'
+                        }
+                      ]}
+                    >
+                      v_w = {activeShockwave.analysis?.shockwaveSpeedKmh} km/h
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.shockwaveCloseBtn}
+                    activeOpacity={0.8}
+                    onPress={() => setShowShockwaveCard(false)}
+                    accessibilityLabel="Ẩn cảnh báo sóng ùn tắc"
+                  >
+                    <Ionicons name="close" size={14} color="#6E6E73" />
+                  </TouchableOpacity>
+                </View>
               </View>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => {
+                  setShowShockwaveModal(true);
+                  if (!simResult) runShockwaveSimulation(SHOCKWAVE_SIM_PRESETS[2]);
+                }}
+              >
+                <Text style={styles.shockwaveBannerSub} numberOfLines={2}>
+                  {activeShockwave.detourSuggestion || activeShockwave.analysis?.recommendation}
+                </Text>
+                <View style={styles.shockwaveBannerFooter}>
+                  <Text style={styles.shockwaveMetaText}>
+                    Mật độ k₂ = {activeShockwave.analysis?.bottleneckDensityVehKm} xe/km ·{' '}
+                    {activeShockwave.analysis?.isPropagatingUpstream
+                      ? 'Sóng dừng lan ngược dòng'
+                      : 'Dòng xe ổn định'}
+                  </Text>
+                  <Text style={styles.shockwaveMoreLink}>Chi tiết LWR ›</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.shockwaveMinimizedPill}
+              activeOpacity={0.88}
+              onPress={() => setShowShockwaveCard(true)}
+            >
               <View
                 style={[
-                  styles.shockwaveVwBadge,
+                  styles.shockwaveSevDot,
                   {
                     backgroundColor:
                       activeShockwave.analysis?.congestionSeverity === 'HIGH'
-                        ? '#FEE2E2'
+                        ? '#EF4444'
                         : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
-                        ? '#FEF3C7'
-                        : '#D1FAE5'
+                        ? '#F59E0B'
+                        : '#10B981'
                   }
                 ]}
-              >
-                <Text
-                  style={[
-                    styles.shockwaveVwText,
-                    {
-                      color:
-                        activeShockwave.analysis?.congestionSeverity === 'HIGH'
-                          ? '#B91C1C'
-                          : activeShockwave.analysis?.congestionSeverity === 'MEDIUM'
-                          ? '#B45309'
-                          : '#047857'
-                    }
-                  ]}
-                >
-                  v_w = {activeShockwave.analysis?.shockwaveSpeedKmh} km/h
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.shockwaveBannerSub} numberOfLines={2}>
-              {activeShockwave.detourSuggestion || activeShockwave.analysis?.recommendation}
-            </Text>
-            <View style={styles.shockwaveBannerFooter}>
-              <Text style={styles.shockwaveMetaText}>
-                Mật độ k₂ = {activeShockwave.analysis?.bottleneckDensityVehKm} xe/km ·{' '}
-                {activeShockwave.analysis?.isPropagatingUpstream
-                  ? 'Sóng dừng lan ngược dòng'
-                  : 'Dòng xe ổn định'}
+              />
+              <Text style={styles.shockwaveMinimizedText}>
+                Cảnh báo LWR ({activeShockwave.analysis?.shockwaveSpeedKmh} km/h)
               </Text>
-              <Text style={styles.shockwaveMoreLink}>Chi tiết LWR ›</Text>
-            </View>
-          </TouchableOpacity>
+              <Ionicons name="chevron-up" size={13} color="#1D1D1F" />
+            </TouchableOpacity>
+          )
         )}
 
         {reservedChargerToast && (
@@ -1138,10 +1262,33 @@ export default function MapScreen({
           3. BOTTOM SHEET: RENTAL HUB OR EV CHARGING STATION DETAILS
          ============================================================ */}
       {selectedStation && (
-        <View style={styles.bottomSheet}>
-          <View style={styles.sheetHandle} />
+        <View style={[styles.bottomSheet, isMapExpanded && styles.bottomSheetCollapsed]}>
+          <TouchableOpacity
+            style={styles.sheetHandleRow}
+            activeOpacity={0.8}
+            onPress={() => setIsMapExpanded((prev) => !prev)}
+          >
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetToggleRow}>
+              <Text style={styles.sheetCollapsedTitle} numberOfLines={1}>
+                {isMapExpanded ? selectedStation.name : ''}
+              </Text>
+              <View style={styles.sheetExpandChip}>
+                <Ionicons
+                  name={isMapExpanded ? 'chevron-up' : 'expand-outline'}
+                  size={12}
+                  color="#1D1D1F"
+                />
+                <Text style={styles.sheetExpandChipText}>
+                  {isMapExpanded ? 'Mở danh sách xe' : 'Phóng to bản đồ'}
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
 
-          <View style={styles.stationInfoRow}>
+          {!isMapExpanded && (
+            <>
+              <View style={styles.stationInfoRow}>
             <View style={{ flex: 1, marginRight: 10 }}>
               <View style={styles.badgeLine}>
                 <View
@@ -1293,6 +1440,8 @@ export default function MapScreen({
                 </TouchableOpacity>
               ))}
             </ScrollView>
+          )}
+            </>
           )}
         </View>
       )}
@@ -2206,5 +2355,111 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#FDE68A',
     fontWeight: '600'
+  },
+  mapControlsStack: {
+    position: 'absolute',
+    top: 146,
+    right: 12,
+    zIndex: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EBECE8',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+    overflow: 'hidden'
+  },
+  mapCtrlBtn: {
+    width: 38,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent'
+  },
+  mapCtrlBtnActive: {
+    backgroundColor: '#1D1D1F'
+  },
+  mapCtrlDivider: {
+    height: 1,
+    backgroundColor: '#EBECE8'
+  },
+  shockwaveRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  shockwaveCloseBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F2F2F0',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  shockwaveMinimizedPill: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 99,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#EBECE8',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3
+  },
+  shockwaveMinimizedText: {
+    fontFamily: FONTS.family,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  bottomSheetCollapsed: {
+    paddingTop: 8,
+    paddingBottom: 86
+  },
+  sheetHandleRow: {
+    marginBottom: 4
+  },
+  sheetToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2
+  },
+  sheetCollapsedTitle: {
+    flex: 1,
+    fontFamily: FONTS.family,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1D1D1F'
+  },
+  sheetExpandChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F5F3',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#E5E5EA'
+  },
+  sheetExpandChipText: {
+    fontFamily: FONTS.family,
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#1D1D1F'
   }
 });
